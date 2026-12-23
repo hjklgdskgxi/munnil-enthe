@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="ml">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Munnil Enthe? - Road Alert Map</title>
+    <link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#00e676">
+
+    <!-- Leaflet CSS for Map -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background-color: #0d0d0d;
+            color: #f0f0f0;
+            overflow-x: hidden;
+        }
+
+        /* Header */
+        header {
+            background-color: #161616;
+            padding: 12px 16px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid #2a2a2a;
+            position: fixed;
+            top: 0;
+            width: 100%;
+            z-index: 1000;
+            height: 60px;
+        }
+
+        .logo-area {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .logo-area img {
+            width: 34px;
+            height: 34px;
+            border-radius: 8px;
+            object-fit: cover;
+            display: none; /* Set display: block if logo.png exists */
+        }
+
+        .logo-text {
+            font-size: 1.2rem;
+            font-weight: bold;
+            color: #00e676;
+        }
+
+        .menu-btn {
+            background: none;
+            border: 1px solid #333;
+            color: #fff;
+            font-size: 1.3rem;
+            padding: 5px 12px;
+            border-radius: 6px;
+            cursor: pointer;
+        }
+
+        /* Right Side Slide-out Drawer */
+        .side-drawer {
+            position: fixed;
+            top: 0;
+            right: -100%;
+            width: 75%;
+            max-width: 320px;
+            height: 100vh;
+            background-color: #141414;
+            border-left: 1px solid #2a2a2a;
+            z-index: 2000;
+            transition: right 0.3s ease;
+            padding: 20px 15px;
+            overflow-y: auto;
+            box-shadow: -5px 0 20px rgba(0,0,0,0.8);
+        }
+
+        .side-drawer.open {
+            right: 0;
+        }
+
+        .drawer-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid #2a2a2a;
+            padding-bottom: 12px;
+            margin-bottom: 15px;
+        }
+
+        .close-btn {
+            background: none;
+            border: none;
+            color: #ff5252;
+            font-size: 1.5rem;
+            cursor: pointer;
+        }
+
+        .overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.6);
+            z-index: 1500;
+            display: none;
+        }
+
+        .overlay.active {
+            display: block;
+        }
+
+        /* Map Container */
+        #map {
+            margin-top: 60px;
+            width: 100%;
+            height: 55vh;
+            z-index: 1;
+            background: #1a1a1a;
+        }
+
+        /* Controls & Form */
+        .panel {
+            padding: 16px;
+            background-color: #121212;
+            min-height: calc(45vh - 60px);
+        }
+
+        .hint {
+            font-size: 0.85rem;
+            color: #aaa;
+            margin-bottom: 12px;
+            text-align: center;
+        }
+
+        .form-group {
+            margin-bottom: 12px;
+        }
+
+        label {
+            display: block;
+            font-size: 0.85rem;
+            margin-bottom: 5px;
+            color: #ccc;
+        }
+
+        select, input[type="text"] {
+            width: 100%;
+            padding: 11px;
+            background-color: #1e1e1e;
+            border: 1px solid #333;
+            color: #fff;
+            border-radius: 8px;
+            font-size: 0.95rem;
+        }
+
+        .btn-row {
+            display: flex;
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        button.action-btn {
+            flex: 1;
+            padding: 12px;
+            border: none;
+            border-radius: 8px;
+            font-size: 0.95rem;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        .btn-gps {
+            background-color: #2979ff;
+            color: white;
+        }
+
+        .btn-save {
+            background-color: #00e676;
+            color: #000;
+        }
+
+        /* Alert List in Drawer */
+        .alert-card {
+            background: #1e1e1e;
+            border: 1px solid #333;
+            border-radius: 8px;
+            padding: 10px;
+            margin-bottom: 10px;
+            font-size: 0.85rem;
+        }
+
+        .alert-card .badge {
+            display: inline-block;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-size: 0.75rem;
+            font-weight: bold;
+            margin-bottom: 5px;
+            background: #333;
+            color: #fff;
+        }
+
+        .card-actions {
+            display: flex;
+            gap: 8px;
+            margin-top: 8px;
+        }
+
+        .btn-wa {
+            background: #25d366;
+            color: #000;
+            border: none;
+            padding: 5px 10px;
+            border-radius: 5px;
+            font-size: 0.75rem;
+            font-weight: bold;
+            text-decoration: none;
+        }
+
+        .btn-del {
+            background: #ff5252;
+            color: #fff;
+            border: none;
+            padding: 5px 10px;
+            border-radius: 5px;
+            font-size: 0.75rem;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Header -->
+    <header>
+        <div class="logo-area">
+            <img src="logo.png" alt="Logo" onerror="this.style.display='none'" onload="this.style.display='block'">
+            <div class="logo-text">Munnil Enthe?</div>
+        </div>
+        <button class="menu-btn" onclick="toggleDrawer()">☰</button>
+    </header>
+
+    <!-- Overlay & Slide-out Drawer -->
+    <div class="overlay" id="overlay" onclick="toggleDrawer()"></div>
+    <div class="side-drawer" id="drawer">
+        <div class="drawer-header">
+            <h3>Active Alerts (24h)</h3>
+            <button class="close-btn" onclick="toggleDrawer()">×</button>
+        </div>
+        <div id="alertsList">
+            <p style="color:#777; font-size:0.85rem;">Alerts onnum illa.</p>
+        </div>
+    </div>
+
+    <!-- Map -->
+    <div id="map"></div>
+
+    <!-- Input Panel -->
+    <div class="panel">
+        <p class="hint" id="coordsDisplay">Map-il thottu place select cheyyuka, allenkil GPS button amarthuka.</p>
+
+        <div class="form-group">
+            <label for="alertType">Prashnam (Issue Type)</label>
+            <select id="alertType">
+                <option value="Vellakkett (Waterlogging)">🌊 Vellakkett (Waterlogging)</option>
+                <option value="Kuzhi (Pothole)">🕳️ Kuzhi (Pothole)</option>
+                <option value="Road Block">🚧 Road Block</option>
+                <option value="Maram Veenathu (Fallen Tree)">🌳 Maram Veenathu (Fallen Tree)</option>
+            </select>
+        </div>
+
+        <div class="form-group">
+            <label for="alertNote">Cheriya Kurippu (Note / Landmark)</label>
+            <input type="text" id="alertNote" placeholder="Ex: Junction-il vellam keri...">
+        </div>
+
+        <div class="btn-row">
+            <button class="action-btn btn-gps" onclick="getMyLocation()">📍 My GPS</button>
+            <button class="action-btn btn-save" onclick="saveAlert()">✅ Add Alert</button>
+        </div>
+    </div>
+
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        // Default center (Mavelikkara, Kerala)
+        const defaultLat = 9.2564;
+        const defaultLng = 76.5446;
+
+        let selectedLat = null;
+        let selectedLng = null;
+        let tempMarker = null;
+        const STORAGE_KEY = 'munnil_enthe_alerts';
+        const EXPIRY_MS = 24 * 60 * 60 * 1000; // 24 Hours
+
+        // Initialize Map
+        const map = L.map('map').setView([defaultLat, defaultLng], 13);
+
+        // Dark Theme Map Tiles (CartoDB Dark Matter)
+        L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+            attribution: '&copy; OpenStreetMap &copy; CARTO',
+            maxZoom: 19
+        }).addTo(map);
+
+        const markersLayer = L.layerGroup().addTo(map);
+
+        // Map Click to Select Location
+        map.on('click', function(e) {
+            setSelectedLocation(e.latlng.lat, e.latlng.lng);
+        });
+
+        function setSelectedLocation(lat, lng) {
+            selectedLat = lat;
+            selectedLng = lng;
+            document.getElementById('coordsDisplay').innerText = `Selected: ${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+            
+            if (tempMarker) {
+                map.removeLayer(tempMarker);
+            }
+            tempMarker = L.marker([lat, lng]).addTo(map)
+                .bindPopup("Puthiya Alert Ivide").openPopup();
+        }
+
+        // Get User GPS Location
+        function getMyLocation() {
+            if (!navigator.geolocation) {
+                alert("Ningalude browser GPS support cheyyunnilla.");
+                return;
+            }
+            document.getElementById('coordsDisplay').innerText = "Location kandupidikkunnu...";
+            navigator.geolocation.getCurrentPosition(
+                (pos) => {
+                    const lat = pos.coords.latitude;
+                    const lng = pos.coords.longitude;
+                    map.setView([lat, lng], 16);
+                    setSelectedLocation(lat, lng);
+                },
+                () => {
+                    alert("GPS permission kittiyilla. Map-il direct click cheythu select cheyyuka.");
+                    document.getElementById('coordsDisplay').innerText = "Map-il thottu place select cheyyuka.";
+                }
+            );
+        }
+
+        // Load & Filter Expired Alerts (> 24h)
+        function getValidAlerts() {
+            const raw = localStorage.getItem(STORAGE_KEY);
+            let alerts = raw ? JSON.parse(raw) : [];
+            const now = Date.now();
+            alerts = alerts.filter(a => (now - a.timestamp) < EXPIRY_MS);
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(alerts));
+            return alerts;
+        }
+
+        // Save New Alert
+        function saveAlert() {
+            if (selectedLat === null || selectedLng === null) {
+                alert("Aadyam map-il thottu allenkil 'My GPS' amarthu location select cheyyuka!");
+                return;
+            }
+
+            const type = document.getElementById('alertType').value;
+            const note = document.getElementById('alertNote').value.trim() || "Note onnum illa";
+
+            const newAlert = {
+                id: Date.now(),
+                type: type,
+                note: note,
+                lat: selectedLat,
+                lng: selectedLng,
+                timestamp: Date.now()
+            };
+
+            const alerts = getValidAlerts();
+            alerts.unshift(newAlert);
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(alerts));
+
+            document.getElementById('alertNote').value = "";
+            if (tempMarker) map.removeLayer(tempMarker);
+            selectedLat = null;
+            selectedLng = null;
+            document.getElementById('coordsDisplay').innerText = "Alert add cheythu! (24h kazhiyumbol automatic aayi maayum)";
+
+            renderAlerts();
+        }
+
+        // Delete Alert
+        function deleteAlert(id) {
+            let alerts = getValidAlerts();
+            alerts = alerts.filter(a => a.id !== id);
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(alerts));
+            renderAlerts();
+        }
+
+        // Render Markers & Drawer List
+        function renderAlerts() {
+            const alerts = getValidAlerts();
+            markersLayer.clearLayers();
+            const listDiv = document.getElementById('alertsList');
+
+            if (alerts.length === 0) {
+                listDiv.innerHTML = '<p style="color:#777; font-size:0.85rem;">Alerts onnum illa.</p>';
+                return;
+            }
+
+            listDiv.innerHTML = "";
+
+            alerts.forEach(a => {
+                const mapsUrl = `https://www.google.com/maps?q=${a.lat},${a.lng}`;
+                const waText = encodeURIComponent(`⚠️ Road Alert: ${a.type}\n📍 Note: ${a.note}\n🗺️ Location: ${mapsUrl}\n(Shared via Munnil Enthe?)`);
+                const waLink = `https://wa.me/?text=${waText}`;
+                const timeStr = new Date(a.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+                // Map Marker
+                L.circleMarker([a.lat, a.lng], {
+                    radius: 9,
+                    fillColor: "#ff5252",
+                    color: "#fff",
+                    weight: 2,
+                    opacity: 1,
+                    fillOpacity: 0.9
+                }).bindPopup(`
+                    <div style="color:#000;">
+                        <b>${a.type}</b><br>
+                        ${a.note}<br>
+                        <small>Time: ${timeStr}</small><br>
+                        <a href="${waLink}" target="_blank" style="color:#128c7e; font-weight:bold;">WhatsApp Share</a>
+                    </div>
+                `).addTo(markersLayer);
+
+                // Drawer Card
+                const card = document.createElement('div');
+                card.className = 'alert-card';
+                card.innerHTML = `
+                    <div class="badge">${a.type}</div>
+                    <div>${a.note}</div>
+                    <div style="color:#888; font-size:0.75rem; margin-top:4px;">Added at: ${timeStr}</div>
+                    <div class="card-actions">
+                        <a class="btn-wa" href="${waLink}" target="_blank">WhatsApp</a>
+                        <button class="btn-del" onclick="deleteAlert(${a.id})">Delete</button>
+                    </div>
+                `;
+                listDiv.appendChild(card);
+            });
+        }
+
+        // Toggle Slide-out Menu
+        function toggleDrawer() {
+            document.getElementById('drawer').classList.toggle('open');
+            document.getElementById('overlay').classList.toggle('active');
+        }
+
+        // Initial Load
+        renderAlerts();
+    if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  });
+}
+(function importAlertFromUrl() {
+  const params = new URLSearchParams(window.location.search);
+  const encoded = params.get('alert');
+  if (!encoded) return;
+  try {
+    const imported = JSON.parse(atob(encoded));
+    if (imported && imported.lat && imported.lng && imported.type) {
+      const alerts = getValidAlerts();
+      if (!alerts.some(a => a.id === imported.id)) {
+        alerts.unshift({ ...imported, timestamp: imported.timestamp || Date.now() });
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(alerts));
+      }
+      map.setView([imported.lat, imported.lng], 16);
+    }
+  } catch (e) {}
+})();
+
+    </script>
+</body>
+</html>
